@@ -1,0 +1,16 @@
+# Local build output
+/build/
+/dist/
+*.apk
+*.jks
+*.keystore
+
+# Local test captures
+/screenshots/
+
+# Editors and operating systems
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

@@ -1,5 +1,6 @@
 package com.ownercraft.tests;
 
+import com.ownercraft.bridge.BedrockBridge;
 import com.ownercraft.client.OwnerClient;
 import com.ownercraft.plugin.HackExecutor;
 import com.ownercraft.plugin.OwnerHttpServer;
@@ -20,6 +21,10 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 public final class OwnerCraftTests {
     private static final String KEY = "test-owner-key-0123456789abcdef";
@@ -29,6 +34,7 @@ public final class OwnerCraftTests {
         testJson();
         testAddresses();
         testHttpFlow();
+        testBedrockBridge();
         System.out.println("ALL TESTS PASSED (" + passed + " checks)");
     }
 
@@ -186,6 +192,159 @@ public final class OwnerCraftTests {
             check("The server did not confirm ownership.".equals(publicResult.errorMessage()), "public: clear failure message");
         } finally {
             publicMock.stop(0);
+        }
+    }
+
+    private static void testBedrockBridge() throws Exception {
+        BedrockBridge bridge = new BedrockBridge("127.0.0.1", 0, KEY, "Test Bedrock World", 1400L, 1200L);
+        bridge.start();
+        int port = bridge.getPort();
+        String address = "127.0.0.1:" + port;
+        OwnerClient client = new OwnerClient();
+
+        Response health = raw(port, "GET", "/api/v1/health", null, null);
+        Map<String, Object> healthBody = MiniJson.parseObject(health.body);
+        check(health.status == 200 && "bedrock".equals(healthBody.get("mode")), "bedrock: health is public and shows mode");
+        check(!health.body.contains("Test Bedrock World") && !health.body.contains(KEY), "bedrock: health leaks no name or key");
+        Response wrongMethod = raw(port, "POST", "/api/v1/verify", KEY, "{}");
+        check(wrongMethod.status == 405, "bedrock: verify rejects POST");
+
+        Response wrongKey = raw(port, "GET", "/api/v1/verify", "wrong-key", null);
+        check(wrongKey.status == 403 && "You cannot use it here.".equals(errorOf(wrongKey)), "bedrock: wrong key gets exact blocked message");
+        Response noKey = raw(port, "GET", "/api/v1/verify", null, null);
+        check(noKey.status == 403 && "You cannot use it here.".equals(errorOf(noKey)), "bedrock: missing key gets exact blocked message");
+
+        Response offlineVerify = raw(port, "GET", "/api/v1/verify", KEY, null);
+        check(offlineVerify.status == 403, "bedrock: offline pack gets HTTP 403");
+        check(errorOf(offlineVerify).endsWith("You cannot use it here."), "bedrock: offline verify ends with blocked message");
+        Response offlineAction = raw(port, "POST", "/api/v1/action", KEY, "{\"action\":\"fly\",\"player\":\"Steve\",\"enabled\":true}");
+        check(offlineAction.status == 403 && errorOf(offlineAction).endsWith("You cannot use it here."), "bedrock: offline action is blocked");
+
+        Response pollWrong = raw(port, "POST", "/api/v1/bedrock/poll", "wrong-key", "{\"players\":[]}");
+        check(pollWrong.status == 403 && "You cannot use it here.".equals(errorOf(pollWrong)), "bedrock: wrong pack key is blocked");
+        Response poll = raw(port, "POST", "/api/v1/bedrock/poll", KEY, "{\"players\":[\"Steve\",\"Alex\",\"Steve\",\"\"],\"packVersion\":\"1.0.0\"}");
+        check(poll.status == 200, "bedrock: pack poll is accepted");
+        check(((List<?>) MiniJson.parseObject(poll.body).get("commands")).isEmpty(), "bedrock: poll starts with no commands");
+        check(bridge.packConnected(), "bedrock: bridge sees the pack");
+
+        OwnerClient.Result good = client.verify(address, KEY);
+        check(good.ok() && good.ownerVerified(), "bedrock: good key and live pack unlocks");
+        check("Test Bedrock World".equals(good.serverName()), "bedrock: verify returns server name");
+        check(good.players().equals(Arrays.asList("Steve", "Alex")), "bedrock: verify cleans player list");
+        check(!MiniJson.stringify(good.body).contains(KEY), "bedrock: verify leaks no key");
+        check("bedrock".equals(good.body.get("mode")), "bedrock: verify shows bedrock mode");
+
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Map<String, Object> fly = new LinkedHashMap<>();
+            fly.put("action", "fly");
+            fly.put("player", "Steve");
+            fly.put("enabled", true);
+            Future<OwnerClient.Result> actionFuture = pool.submit(() -> client.action(address, KEY, fly));
+            Response commandPoll = pollUntilCommand(port, KEY, 1500L);
+            check(commandPoll.status == 200, "bedrock: command poll is accepted");
+            List<?> commands = (List<?>) MiniJson.parseObject(commandPoll.body).get("commands");
+            check(commands.size() == 1, "bedrock: action is queued once");
+            Map<String, Object> command = MiniJson.parseObject(MiniJson.stringify(commands.get(0)));
+            check("fly".equals(command.get("action")) && "Steve".equals(command.get("player")) && Boolean.TRUE.equals(command.get("enabled")), "bedrock: queued command keeps action, player, flag");
+            Object id = command.get("id");
+            check(id instanceof Number, "bedrock: queued command has a number id");
+            Response resultResponse = raw(port, "POST", "/api/v1/bedrock/result", KEY, "{\"id\":" + id + ",\"ok\":true,\"message\":\"Fly enabled for Steve.\"}");
+            check(resultResponse.status == 200, "bedrock: result is accepted");
+            OwnerClient.Result actionResult = actionFuture.get(2, TimeUnit.SECONDS);
+            check(actionResult.ok(), "bedrock: action completes after pack result");
+            check("Fly enabled for Steve.".equals(actionResult.message()), "bedrock: action message is passed through");
+
+            Map<String, Object> give = new LinkedHashMap<>();
+            give.put("action", "give");
+            give.put("player", "Steve");
+            give.put("value", "diamond");
+            Future<OwnerClient.Result> giveFuture = pool.submit(() -> client.action(address, KEY, give));
+            Response givePoll = pollUntilCommand(port, KEY, 1500L);
+            List<?> giveCommands = (List<?>) MiniJson.parseObject(givePoll.body).get("commands");
+            check(giveCommands.size() == 1, "bedrock: second action is queued");
+            Map<String, Object> giveCommand = MiniJson.parseObject(MiniJson.stringify(giveCommands.get(0)));
+            check("give".equals(giveCommand.get("action")) && "diamond".equals(giveCommand.get("value")), "bedrock: value is passed through");
+            raw(port, "POST", "/api/v1/bedrock/result", KEY, "{\"id\":" + giveCommand.get("id") + ",\"ok\":false,\"message\":\"Unknown item.\"}");
+            OwnerClient.Result giveResult = giveFuture.get(2, TimeUnit.SECONDS);
+            check(giveResult.transportOk && giveResult.httpStatus == 400, "bedrock: failed action returns HTTP 400");
+            check("Unknown item.".equals(giveResult.errorMessage()), "bedrock: failed action message is passed through");
+
+            Map<String, Object> heal = new LinkedHashMap<>();
+            heal.put("action", "heal");
+            heal.put("player", "Steve");
+            Future<OwnerClient.Result> healFuture = pool.submit(() -> client.action(address, KEY, heal));
+            Response healPoll = pollUntilCommand(port, KEY, 1500L);
+            check(((List<?>) MiniJson.parseObject(healPoll.body).get("commands")).size() == 1, "bedrock: timed action reaches pack queue");
+            OwnerClient.Result timedOut = healFuture.get(3, TimeUnit.SECONDS);
+            check(timedOut.transportOk && timedOut.httpStatus == 403, "bedrock: unanswered action gets HTTP 403");
+            check(timedOut.errorMessage().endsWith("You cannot use it here."), "bedrock: unanswered action ends with blocked message");
+            Response afterTimeout = raw(port, "POST", "/api/v1/bedrock/poll", KEY, "{\"players\":[\"Steve\"]}");
+            check(((List<?>) MiniJson.parseObject(afterTimeout.body).get("commands")).isEmpty(), "bedrock: timed-out command is not sent again");
+        } finally {
+            pool.shutdownNow();
+        }
+
+        Response badPoll = raw(port, "POST", "/api/v1/bedrock/poll", KEY, "{bad");
+        check(badPoll.status == 400, "bedrock: bad poll JSON is 400");
+        Response badPlayers = raw(port, "POST", "/api/v1/bedrock/poll", KEY, "{\"players\":\"Steve\"}");
+        check(badPlayers.status == 400, "bedrock: poll with non-list players is 400");
+        Response badResult = raw(port, "POST", "/api/v1/bedrock/result", KEY, "{\"ok\":true}");
+        check(badResult.status == 400, "bedrock: result without id is 400");
+        Response badOk = raw(port, "POST", "/api/v1/bedrock/result", KEY, "{\"id\":1,\"ok\":\"yes\"}");
+        check(badOk.status == 400, "bedrock: result with non-boolean ok is 400");
+        Response noAction = raw(port, "POST", "/api/v1/action", KEY, "{\"player\":\"Steve\"}");
+        check(noAction.status == 400, "bedrock: action without action name is 400");
+        Response noPlayer = raw(port, "POST", "/api/v1/action", KEY, "{\"action\":\"fly\"}");
+        check(noPlayer.status == 400, "bedrock: action without player is 400");
+        StringBuilder huge = new StringBuilder("{\"action\":\"fly\",\"player\":\"Steve\",\"pad\":\"");
+        for (int i = 0; i < 5000; i++) {
+            huge.append('a');
+        }
+        huge.append("\"}");
+        Response tooBig = raw(port, "POST", "/api/v1/action", KEY, huge.toString());
+        check(tooBig.status == 413, "bedrock: oversized action body is 413");
+
+        Thread.sleep(1550L);
+        check(!bridge.packConnected(), "bedrock: pack goes stale after timeout");
+        Response staleVerify = raw(port, "GET", "/api/v1/verify", KEY, null);
+        check(staleVerify.status == 403 && errorOf(staleVerify).endsWith("You cannot use it here."), "bedrock: stale pack verify is blocked");
+        Response staleAction = raw(port, "POST", "/api/v1/action", KEY, "{\"action\":\"fly\",\"player\":\"Steve\",\"enabled\":true}");
+        check(staleAction.status == 403 && errorOf(staleAction).endsWith("You cannot use it here."), "bedrock: stale pack action is blocked");
+
+        raw(port, "POST", "/api/v1/bedrock/poll", KEY, "{\"players\":[\"Steve\"]}");
+        check(bridge.packConnected(), "bedrock: new poll reconnects the pack");
+        bridge.stop();
+        OwnerClient.Result stopped = client.verify(address, KEY);
+        check(!stopped.transportOk && !stopped.ok(), "bedrock: stopped bridge fails closed");
+    }
+
+    private static Response pollUntilCommand(int port, String key, long waitMs) throws Exception {
+        long deadline = System.currentTimeMillis() + waitMs;
+        Response last = null;
+        while (System.currentTimeMillis() < deadline) {
+            last = raw(port, "POST", "/api/v1/bedrock/poll", key, "{\"players\":[\"Steve\",\"Alex\"]}");
+            if (last.status == 200) {
+                try {
+                    Object commands = MiniJson.parseObject(last.body).get("commands");
+                    if (commands instanceof List<?> && !((List<?>) commands).isEmpty()) {
+                        return last;
+                    }
+                } catch (RuntimeException ignored) {
+                    // Keep polling until the deadline.
+                }
+            }
+            Thread.sleep(40L);
+        }
+        return last;
+    }
+
+    private static String errorOf(Response response) {
+        try {
+            Object error = MiniJson.parseObject(response.body).get("error");
+            return error instanceof String ? (String) error : "";
+        } catch (RuntimeException e) {
+            return "";
         }
     }
 

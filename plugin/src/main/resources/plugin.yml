@@ -1,0 +1,17 @@
+name: OwnerCraftMenu
+version: 1.0.0
+main: com.ownercraft.plugin.OwnerCraftPlugin
+api-version: '1.20'
+description: Owner-only cheat menu API. Blocks anyone without the owner key.
+author: OwnerCraft
+commands:
+  ownercraft:
+    description: Show the owner key or the API status.
+    usage: /ownercraft <key|status>
+    aliases:
+      - ocmenu
+    permission: ownercraft.admin
+permissions:
+  ownercraft.admin:
+    description: Allows use of /ownercraft management commands.
+    default: op

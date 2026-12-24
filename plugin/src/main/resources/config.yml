@@ -1,0 +1,10 @@
+# OwnerCraft Menu - server/world connection settings.
+# Restart the server after you change this file.
+#
+# Keep owner-key secret. Anyone with this key and network access to the
+# API port can use the menu. Use only a LAN, a VPN, or a trusted network.
+display-name: "My World"
+bind-address: "0.0.0.0"
+port: 8765
+# Leave blank to generate a random key on first start.
+owner-key: ""

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release tag, for example v1.0.0. Leave empty to build only."
+        description: "Release tag, for example v1.1.0. Leave empty to build only."
         required: false
         default: ""
 
@@ -39,19 +39,21 @@ jobs:
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
 
-      - name: Run protocol and gate tests
+      - name: Run protocol, gate, and Bedrock pack tests
         run: bash scripts/test-all.sh
 
-      - name: Build APK and plugin
+      - name: Build APK, Paper plugin, and Bedrock files
         run: bash scripts/build-all.sh
 
-      - name: Upload APK and plugin
+      - name: Upload APK, plugin, and Bedrock files
         uses: actions/upload-artifact@v4
         with:
           name: ownercraft-menu
           path: |
             dist/OwnerCraftMenu.apk
             dist/OwnerCraftMenu-Plugin.jar
+            dist/OwnerCraftMenu-BedrockBridge.jar
+            dist/OwnerCraftMenu-Bedrock.mcpack
           if-no-files-found: error
 
       - name: Create GitHub release
@@ -63,6 +65,8 @@ jobs:
           gh release create "$VERSION" \
             dist/OwnerCraftMenu.apk \
             dist/OwnerCraftMenu-Plugin.jar \
+            dist/OwnerCraftMenu-BedrockBridge.jar \
+            dist/OwnerCraftMenu-Bedrock.mcpack \
             --target "$GITHUB_SHA" \
             --title "OwnerCraft Menu $VERSION" \
             --notes-file RELEASE_NOTES.md

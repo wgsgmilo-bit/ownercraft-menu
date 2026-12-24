@@ -1,0 +1,30 @@
+<resources>
+    <color name="bg">#071015</color>
+    <color name="card">#101C24</color>
+    <color name="card_stroke">#1F3540</color>
+    <color name="divider">#1B3039</color>
+    <color name="accent">#45E08B</color>
+    <color name="accent_text">#062015</color>
+    <color name="gold">#F6C453</color>
+    <color name="danger">#FF6B6B</color>
+    <color name="card_accent">#0E211B</color>
+    <color name="card_accent_stroke">#2C7A57</color>
+    <color name="card_danger">#21131A</color>
+    <color name="card_danger_stroke">#6B2D3A</color>
+    <color name="text">#EAF4F1</color>
+    <color name="muted">#8FA6AE</color>
+    <color name="hint">#5D747D</color>
+    <color name="input">#0A151B</color>
+    <color name="input_stroke">#26424E</color>
+    <color name="chip">#11251F</color>
+    <color name="chip_stroke">#245A43</color>
+    <color name="chip_error">#2A171C</color>
+    <color name="chip_error_stroke">#6B2D3A</color>
+    <color name="pill_locked_bg">#14252D</color>
+    <color name="pill_locked_stroke">#2B424D</color>
+    <color name="pill_owner_bg">#103125</color>
+    <color name="pill_owner_stroke">#2D835B</color>
+    <color name="pill_blocked_bg">#2A1418</color>
+    <color name="pill_blocked_stroke">#7A3342</color>
+    <color name="icon_bg">#0E1A21</color>
+</resources>

@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">OwnerCraft Menu</string>
+    <string name="blocked_message">You cannot use it here.</string>
+    <string name="status_locked">LOCKED</string>
+    <string name="status_blocked">BLOCKED</string>
+    <string name="status_owner">OWNER</string>
+</resources>

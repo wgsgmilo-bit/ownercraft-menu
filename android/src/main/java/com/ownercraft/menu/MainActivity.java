@@ -249,7 +249,7 @@ public final class MainActivity extends Activity {
             return;
         }
         if (key.isEmpty()) {
-            showConnectError("Enter the owner key from the server plugin.");
+            showConnectError("Enter the owner key from the bridge or plugin.");
             keyInput.requestFocus();
             return;
         }
@@ -424,10 +424,14 @@ public final class MainActivity extends Activity {
             return error + " A public server does not run your owner key, so the menu stays locked.";
         }
         if (result.unauthorized()) {
+            String error = result.errorMessage();
             if (afterUnlock) {
-                return "The server no longer accepts this owner key. The menu is locked.";
+                return "The server no longer accepts this owner key, or the Bedrock world stopped. The menu is locked.";
             }
-            return "The server rejected this owner key. Copy it again from plugins/OwnerCraftMenu/config.yml or run /ownercraft key.";
+            if (error != null && !error.isEmpty() && !"You cannot use it here.".equals(error)) {
+                return error;
+            }
+            return "The server rejected this owner key. For Bedrock, copy it from bedrock-bridge.properties. For Paper, copy it from plugins/OwnerCraftMenu/config.yml or run /ownercraft key.";
         }
         String error = result.errorMessage();
         if (afterUnlock) {

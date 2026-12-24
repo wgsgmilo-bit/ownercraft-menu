@@ -137,7 +137,7 @@ public final class OwnerClient {
             connection.setUseCaches(false);
             connection.setRequestMethod(method);
             connection.setRequestProperty("Accept", "application/json");
-            connection.setRequestProperty("User-Agent", "OwnerCraftMenu/1.0");
+            connection.setRequestProperty("User-Agent", "OwnerCraftMenu/1.1");
             connection.setRequestProperty(KEY_HEADER, ownerKey == null ? "" : ownerKey);
 
             if ("POST".equals(method)) {

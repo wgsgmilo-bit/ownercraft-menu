@@ -90,7 +90,7 @@
             android:layout_marginTop="6dp"
             android:background="@drawable/bg_input"
             android:fontFamily="monospace"
-            android:hint="Paste the key from the plugin"
+            android:hint="Paste the key from the bridge or plugin"
             android:imeOptions="actionDone"
             android:importantForAutofill="no"
             android:inputType="textVisiblePassword|textNoSuggestions"
@@ -191,7 +191,7 @@
                 android:layout_weight="1"
                 android:fontFamily="monospace"
                 android:lineSpacingExtra="2dp"
-                android:text="Run the OwnerCraft plugin on a Paper server or world that you control."
+                android:text="Add the OwnerCraft behavior pack and start the bridge on a Bedrock Dedicated Server you own. The Paper plugin also works."
                 android:textColor="@color/text"
                 android:textSize="13sp" />
         </LinearLayout>
@@ -220,7 +220,7 @@
                 android:layout_weight="1"
                 android:fontFamily="monospace"
                 android:lineSpacingExtra="2dp"
-                android:text="Copy the owner key from plugins/OwnerCraftMenu/config.yml, or run /ownercraft key."
+                android:text="Copy the owner key from bedrock-bridge.properties, or from plugins/OwnerCraftMenu/config.yml for Paper."
                 android:textColor="@color/text"
                 android:textSize="13sp" />
         </LinearLayout>
@@ -249,7 +249,7 @@
                 android:layout_weight="1"
                 android:fontFamily="monospace"
                 android:lineSpacingExtra="2dp"
-                android:text="Enter the address here. Public servers have no matching key and cannot unlock the menu."
+                android:text="Enter the address here. Public servers have no matching bridge, pack, or key, so they cannot unlock the menu."
                 android:textColor="@color/text"
                 android:textSize="13sp" />
         </LinearLayout>

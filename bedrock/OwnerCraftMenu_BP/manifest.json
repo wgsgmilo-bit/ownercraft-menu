@@ -1,0 +1,43 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "OwnerCraft Menu (Bedrock)",
+    "description": "Owner-only cheat menu bridge for Bedrock Dedicated Server. Polls the local OwnerCraft bridge and runs only owner-key approved actions.",
+    "uuid": "047d9c0b-f8a7-48c7-b84a-e91b44f07e7c",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 21, 80]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "fd7a2215-83d1-4ff0-8a20-8efab3370f8b",
+      "version": [1, 0, 0]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "entry": "scripts/main.js",
+      "uuid": "cc0c4ec6-56be-4266-a72a-d29addadadad",
+      "version": [1, 0, 0]
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.12.0"
+    },
+    {
+      "module_name": "@minecraft/server-net",
+      "version": "1.0.0-beta"
+    },
+    {
+      "module_name": "@minecraft/server-admin",
+      "version": "1.0.0-beta"
+    }
+  ],
+  "metadata": {
+    "authors": ["OwnerCraft"],
+    "license": "MIT",
+    "product_type": "addon"
+  }
+}
